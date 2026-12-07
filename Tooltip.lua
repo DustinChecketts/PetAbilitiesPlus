@@ -29,7 +29,13 @@ local function addAbilitiesToTooltip(tooltip, unit)
     local creatureID = ns:GetCreatureIDFromGUID(guid)
     local creatureName = UnitName(unit)
     local evidence = ns.GetCreatureEvidence and ns:GetCreatureEvidence(creatureID, creatureName) or {}
-    if #evidence == 0 then return end
+    local visible = {}
+    for _, row in ipairs(evidence) do
+        if ns:ShouldShowKnownTooltipRanks() or not ns:IsPetAbilityRankKnown(row.ability, row.rank) then
+            visible[#visible + 1] = row
+        end
+    end
+    if #visible == 0 then return end
 
     tooltip:AddLine(" ")
     tooltip:AddLine(TOOLTIP_HEADER, 1, 0.82, 0)
@@ -43,7 +49,7 @@ local function addAbilitiesToTooltip(tooltip, unit)
         community = "Community",
         lead = "Lead",
     }
-    for _, row in ipairs(evidence) do
+    for _, row in ipairs(visible) do
         local known = ns:IsPetAbilityRankKnown(row.ability,row.rank)
         local color = known and LEARNED or UNLEARNED
         local version = row.inheritedFrom and "Classic inherited" or (row.gameVersion or "Forever")
