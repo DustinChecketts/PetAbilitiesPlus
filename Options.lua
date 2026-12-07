@@ -11,6 +11,31 @@ function ns:SetDiagnosticsEnabled(enabled)
     PetAbilitiesPlusDB.settings.diagnosticsEnabled = enabled == true
 end
 
+function ns:ShouldShowKnownTooltipRanks()
+    local settings = type(PetAbilitiesPlusDB) == "table" and PetAbilitiesPlusDB.settings
+    return type(settings) ~= "table" or settings.showKnownTooltipRanks ~= false
+end
+
+local function setShowKnownTooltipRanks(enabled)
+    PetAbilitiesPlusDB = type(PetAbilitiesPlusDB) == "table" and PetAbilitiesPlusDB or {}
+    PetAbilitiesPlusDB.settings = type(PetAbilitiesPlusDB.settings) == "table" and PetAbilitiesPlusDB.settings or {}
+    PetAbilitiesPlusDB.settings.showKnownTooltipRanks = enabled == true
+end
+
+local function createKnownRanksToggle(parent, anchor)
+    local checkbox = CreateFrame("CheckButton", nil, parent, "InterfaceOptionsCheckButtonTemplate")
+    checkbox:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -12)
+    checkbox.Text:SetText("Show already learned ability ranks")
+    checkbox:SetScript("OnClick", function(self)
+        setShowKnownTooltipRanks(self:GetChecked())
+    end)
+    parent:HookScript("OnShow", function()
+        checkbox:SetChecked(ns:ShouldShowKnownTooltipRanks())
+    end)
+    checkbox:SetChecked(ns:ShouldShowKnownTooltipRanks())
+    return checkbox
+end
+
 local panel = CreateFrame("Frame", "PetAbilitiesPlusOptionsPanel", UIParent, "BasicFrameTemplateWithInset")
 panel.name = "Pet Abilities Plus"
 local heading = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
@@ -37,7 +62,7 @@ hint:SetJustifyH("LEFT")
 hint:SetText("When enabled, diagnostic events are printed to chat. Manual /papdiag commands remain available even when disabled.")
 -- Forever builds vary in which Blizzard settings API is available.
 -- Always retain a standalone options frame so the preference is accessible.
-panel:SetSize(560, 240)
+panel:SetSize(560, 280)
 panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 panel:SetFrameStrata("DIALOG")
 panel:SetMovable(true)
@@ -76,6 +101,9 @@ end)
 canvas:SetScript("OnShow", function()
     canvasToggle:SetChecked(ns:IsDiagnosticsEnabled())
 end)
+createKnownRanksToggle(panel, hint)
+createKnownRanksToggle(canvas, canvasToggle)
+
 local function registerOptions()
     if Settings and type(Settings.RegisterCanvasLayoutCategory) == "function"
         and type(Settings.RegisterAddOnCategory) == "function" then
