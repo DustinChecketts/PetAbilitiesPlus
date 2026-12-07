@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON_NAME, ns = ...
 -- Persistent diagnostics preference; default OFF for existing and new users.
 function ns:IsDiagnosticsEnabled()
     return type(PetAbilitiesPlusDB) == "table"
@@ -11,29 +11,60 @@ function ns:SetDiagnosticsEnabled(enabled)
     PetAbilitiesPlusDB.settings.diagnosticsEnabled = enabled == true
 end
 
-function ns:ShouldShowKnownTooltipRanks()
+local tooltipPreferences = {
+    { key = "showKnownTooltipRanks", label = "Show already learned ability ranks", default = true },
+    { key = "showTooltipAttackSpeed", label = "Show post-tame attack speed", default = true },
+    { key = "showTooltipFamilyBonuses", label = "Show pet family bonuses", default = false },
+}
+
+local function getTooltipPreference(preference)
     local settings = type(PetAbilitiesPlusDB) == "table" and PetAbilitiesPlusDB.settings
-    return type(settings) ~= "table" or settings.showKnownTooltipRanks ~= false
+    local value
+    if type(settings) == "table" then value = settings[preference.key] end
+    if type(value) == "boolean" then return value end
+    return preference.default
 end
 
-local function setShowKnownTooltipRanks(enabled)
+function ns:ShouldShowKnownTooltipRanks()
+    return getTooltipPreference(tooltipPreferences[1])
+end
+
+function ns:ShouldShowTooltipAttackSpeed()
+    return getTooltipPreference(tooltipPreferences[2])
+end
+
+function ns:ShouldShowTooltipFamilyBonuses()
+    return getTooltipPreference(tooltipPreferences[3])
+end
+
+local function setTooltipPreference(preference, enabled)
     PetAbilitiesPlusDB = type(PetAbilitiesPlusDB) == "table" and PetAbilitiesPlusDB or {}
     PetAbilitiesPlusDB.settings = type(PetAbilitiesPlusDB.settings) == "table" and PetAbilitiesPlusDB.settings or {}
-    PetAbilitiesPlusDB.settings.showKnownTooltipRanks = enabled == true
+    PetAbilitiesPlusDB.settings[preference.key] = enabled == true
 end
 
-local function createKnownRanksToggle(parent, anchor)
+local function createTooltipToggle(parent, anchor, preference)
     local checkbox = CreateFrame("CheckButton", nil, parent, "InterfaceOptionsCheckButtonTemplate")
     checkbox:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -12)
-    checkbox.Text:SetText("Show already learned ability ranks")
+    checkbox.Text:SetText(preference.label)
     checkbox:SetScript("OnClick", function(self)
-        setShowKnownTooltipRanks(self:GetChecked())
+        setTooltipPreference(preference, self:GetChecked())
     end)
     parent:HookScript("OnShow", function()
-        checkbox:SetChecked(ns:ShouldShowKnownTooltipRanks())
+        checkbox:SetChecked(getTooltipPreference(preference))
     end)
-    checkbox:SetChecked(ns:ShouldShowKnownTooltipRanks())
+    checkbox:SetChecked(getTooltipPreference(preference))
     return checkbox
+end
+
+local function createTooltipOptions(parent, anchor)
+    local heading = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -16)
+    heading:SetText("Tooltip Settings")
+    local previous = heading
+    for _, preference in ipairs(tooltipPreferences) do
+        previous = createTooltipToggle(parent, previous, preference)
+    end
 end
 
 local panel = CreateFrame("Frame", "PetAbilitiesPlusOptionsPanel", UIParent, "BasicFrameTemplateWithInset")
@@ -62,7 +93,7 @@ hint:SetJustifyH("LEFT")
 hint:SetText("When enabled, diagnostic events are printed to chat. Manual /papdiag commands remain available even when disabled.")
 -- Forever builds vary in which Blizzard settings API is available.
 -- Always retain a standalone options frame so the preference is accessible.
-panel:SetSize(560, 280)
+panel:SetSize(560, 390)
 panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 panel:SetFrameStrata("DIALOG")
 panel:SetMovable(true)
@@ -101,8 +132,8 @@ end)
 canvas:SetScript("OnShow", function()
     canvasToggle:SetChecked(ns:IsDiagnosticsEnabled())
 end)
-createKnownRanksToggle(panel, hint)
-createKnownRanksToggle(canvas, canvasToggle)
+createTooltipOptions(panel, hint)
+createTooltipOptions(canvas, canvasToggle)
 
 local function registerOptions()
     if Settings and type(Settings.RegisterCanvasLayoutCategory) == "function"
@@ -125,7 +156,7 @@ end
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, _, name)
-    if name ~= ns.addonName then return end
+    if name ~= ADDON_NAME then return end
     self:UnregisterEvent("ADDON_LOADED")
     registerOptions()
 end)
@@ -137,6 +168,6 @@ function ns:OpenOptions()
         local ok = pcall(InterfaceOptionsFrame_OpenToCategory, canvas)
         if ok then return end
     end
-    standalone:Show()
-    standalone:Raise()
+    panel:Show()
+    panel:Raise()
 end
